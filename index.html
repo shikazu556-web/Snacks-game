@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snake Game</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+/* VOICE: playful handheld arcade toy, chunky and friendly
+   IDEA: a pocket game console with a grass-field screen
+   PICTURE: the live board itself, framed in a plastic housing
+   COLOUR/TYPE: tangerine housing, deep grass screen, red apple ball; Baloo 2
+   LAYOUT: title, screen, then D-pad + speed buttons below */
+:root{color-scheme:light dark;--bg:light-dark(#ffe9c7,#1d140c);--ink:light-dark(#2b1a0c,#ffe9c7);--shell:light-dark(#ff8a1f,#c75f0a);--shell2:light-dark(#e86f00,#9c4a06);--btn:light-dark(#2b1a0c,#140d07);--acc:#ff3b3b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:520px;margin:0 auto;padding:16px 14px 28px}
+h1{font-size:clamp(32px,8vw,44px);line-height:1.05;margin:4px 0 12px;font-weight:800;text-align:center}
+.con{background:linear-gradient(160deg,var(--shell),var(--shell2));border-radius:28px 28px 60px 28px;padding:16px;box-shadow:0 10px 0 rgba(0,0,0,.18),inset 0 3px 0 rgba(255,255,255,.35)}
+.hud{display:flex;justify-content:space-between;gap:8px;color:#fff;font-weight:700;margin-bottom:10px;font-size:17px}
+.hud b{font-size:22px}
+.scr{position:relative;background:#0e2415;border-radius:14px;padding:8px;box-shadow:inset 0 4px 10px rgba(0,0,0,.5)}
+canvas{display:block;width:100%;aspect-ratio:1;border-radius:8px;touch-action:none}
+.ov{position:absolute;inset:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,25,14,.78);border-radius:8px;color:#fff;text-align:center;padding:16px}
+.ov[hidden]{display:none}
+.ov h2{margin:0;font-size:34px;line-height:1.05}
+.ov p{margin:0;font-size:16px;opacity:.9}
+.big{background:var(--acc);color:#fff;border:0;border-radius:999px;padding:10px 28px;min-height:48px;font-size:20px;font-weight:800;box-shadow:0 5px 0 #a51f1f}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #a51f1f}
+</style>
+<div class="wrap">
+<h1>Snake Game</h1>
+<div class="con">
+  <div class="hud"><span>Score <b id="sc">0</b></span><span>Lambai <b id="ln">3</b></span><span>Best <b id="hi">0</b></span></div>
+  <div class="scr">
+    <canvas id="cv" aria-label="Snake game board"></canvas>
+    <div class="ov" id="ov">
+      <h2 id="ovT">Snake Game</h2>
+      <p id="ovP">Laal ball khao, snake bada hoga.<br>Deewar ya khud se takraye to game over!</p>
+      <button class="big" id="go">Start</button>
+    </div>
+  </div>
+<style>
+.pad{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;margin-top:16px}
+.dp{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px;justify-self:start}
+.dp button{background:var(--btn);color:#fff;border:0;border-radius:12px;font-size:24px;box-shadow:0 4px 0 rgba(0,0,0,.4)}
+.dp button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.dp .u{grid-area:1/2}.dp .l{grid-area:2/1}.dp .r{grid-area:2/3}.dp .d{grid-area:3/2}
+.dp .m{grid-area:2/2;background:#3a2615;font-size:18px}
+.sp{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.sp span{color:#fff;font-weight:700;font-size:15px;text-align:center}
+.sp button{border:0;border-radius:999px;min-height:44px;padding:0 16px;font-weight:800;font-size:16px;background:#ffd9a8;color:#2b1a0c;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.sp button[aria-pressed=true]{background:var(--acc);color:#fff}
+@media(max-width:380px){.dp{grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px)}.pad{gap:8px}}
+.tip{text-align:center;font-size:14px;margin:14px 0 0;opacity:.8}
+</style>
+  <div class="pad">
+    <div class="dp" aria-label="Snake ko ghumane ke button">
+      <button class="u" data-d="up" aria-label="Upar">▲</button>
+      <button class="l" data-d="left" aria-label="Baayen">◀</button>
+      <button class="m" id="pz" aria-label="Pause">❚❚</button>
+      <button class="r" data-d="right" aria-label="Daayen">▶</button>
+      <button class="d" data-d="down" aria-label="Neeche">▼</button>
+    </div>
+    <div class="sp" role="group" aria-label="Speed">
+      <span>Speed</span>
+      <button data-s="0" aria-pressed="false">Dheere</button>
+      <button data-s="1" aria-pressed="true">Normal</button>
+      <button data-s="2" aria-pressed="false">Tez</button>
+    </div>
+  </div>
+</div>
+<p class="tip">Computer par arrow keys / WASD, Space se pause. Phone par screen par swipe bhi kar sakte ho.</p>
+</div>
+<script>
+{
+const N=20,cv=document.getElementById('cv'),c=cv.getContext('2d');
+const SPEEDS=[200,125,75];
+const $=id=>document.getElementById(id);
+const V={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const OPP={up:'down',down:'up',left:'right',right:'left'};
+let W=400,S=20,dpr=1,bg=null;
+let snake,prev,dir,queue,ball,score,state='idle',spd=1,best=0,acc=0,last=0,eatT=0,parts=[],shake=0,deadMsg='';
+try{best=+localStorage.getItem('snakeBest')||0}catch(e){}
+
+function size(){
+  dpr=Math.min(window.devicePixelRatio||1,3);
+  W=cv.clientWidth||400;S=W/N;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(W*dpr);
+  bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;
+  const b=bg.getContext('2d');b.scale(dpr,dpr);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){b.fillStyle=(x+y)%2?'#1f4a2a':'#245434';b.fillRect(x*S,y*S,S+.5,S+.5)}
+  const v=b.createRadialGradient(W/2,W/2,W*.3,W/2,W/2,W*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.35)');
+  b.fillStyle=v;b.fillRect(0,0,W,W);
+}
+const sizer=new ResizeObserver(size);sizer.observe(cv);size();
+
+function reset(){
+  snake=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];prev=snake.map(p=>({...p}));
+  dir='right';queue=[];score=0;parts=[];placeBall();hud();
+}
+function placeBall(){
+  let p;do{p={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}
+  while(snake.some(s=>s.x===p.x&&s.y===p.y));ball=p;
+}
+function hud(){$('sc').textContent=score;$('ln').textContent=snake.length;$('hi').textContent=best}
+function turn(d){
+  const lastDir=queue.length?queue[queue.length-1]:dir;
+  if(d!==lastDir&&d!==OPP[lastDir]&&queue.length<3)queue.push(d);
+  if(state==='idle'||state==='over')start();
+}
+function tick(){
+  if(queue.length)dir=queue.shift();
+  const h=snake[0],v=V[dir],n={x:h.x+v[0],y:h.y+v[1]};
+  if(n.x<0||n.y<0||n.x>=N||n.y>=N)return over('Deewar se takra gaya!');
+  const eat=n.x===ball.x&&n.y===ball.y;
+  const body=eat?snake:snake.slice(0,-1);
+  if(body.some(s=>s.x===n.x&&s.y===n.y))return over('Apne aap se takra gaya!');
+  prev=snake.map(p=>({...p}));
+  snake.unshift(n);
+  if(eat){
+    score+=10*(spd+1);eatT=1;
+    for(let i=0;i<16;i++){const a=Math.random()*6.28,s=1.5+Math.random()*3;parts.push({x:(ball.x+.5)*S,y:(ball.y+.5)*S,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1})}
+    placeBall();
+  }else snake.pop();
+  hud();
+}
+function start(){
+  if(state==='run')return;
+  if(state!=='pause')reset();
+  state='run';acc=0;last=performance.now();$('ov').hidden=true;$('pz').textContent='❚❚';
+}
+function pause(){
+  if(state==='run'){state='pause';$('pz').textContent='▶';
+    $('ovT').textContent='Pause';$('ovP').textContent='Score: '+score;$('go').textContent='Chalu karo';$('ov').hidden=false}
+  else start();
+}
+function over(msg){
+  state='over';shake=1;acc=0;
+  if(score>best){best=score;try{localStorage.setItem('snakeBest',best)}catch(e){}}
+  hud();
+  setTimeout(()=>{
+    $('ovT').textContent='Game Over';
+    $('ovP').textContent='';$('ovP').append(msg,document.createElement('br'),'Score: '+score+' · Lambai: '+snake.length);
+    $('go').textContent='Phir se khelo';$('ov').hidden=false;
+  },450);
+}
+
+function pts(t){
+  // smooth positions between previous and current grid step
+  return snake.map((s,i)=>{const p=prev[i]||s;return{x:(p.x+(s.x-p.x)*t+.5)*S,y:(p.y+(s.y-p.y)*t+.5)*S}});
+}
+function render(now){
+  const t=state==='run'?Math.min(acc/SPEEDS[spd],1):(state==='over'?1:1);
+  c.setTransform(dpr,0,0,dpr,0,0);
+  let sx=0,sy=0;if(shake>0){sx=(Math.random()-.5)*10*shake;sy=(Math.random()-.5)*10*shake}
+  c.clearRect(0,0,W,W);c.save();c.translate(sx,sy);
+  c.drawImage(bg,0,0,W,W);
+
+  // ball
+  const bob=Math.sin(now/220)*S*.06,bx=(ball.x+.5)*S,by=(ball.y+.5)*S+bob,br=S*.36*(1+Math.sin(now/300)*.05);
+  c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(bx,(ball.y+.5)*S+S*.36,br*.8,br*.28,0,0,7);c.fill();
+  const glow=c.createRadialGradient(bx,by,br*.5,bx,by,br*2);glow.addColorStop(0,'rgba(255,80,60,.35)');glow.addColorStop(1,'rgba(255,80,60,0)');
+  c.fillStyle=glow;c.beginPath();c.arc(bx,by,br*2,0,7);c.fill();
+  const g=c.createRadialGradient(bx-br*.35,by-br*.4,br*.1,bx,by,br);g.addColorStop(0,'#ffb3a6');g.addColorStop(.35,'#ff4b3a');g.addColorStop(1,'#b5100f');
+  c.fillStyle=g;c.beginPath();c.arc(bx,by,br,0,7);c.fill();
+  c.fillStyle='rgba(255,255,255,.75)';c.beginPath();c.ellipse(bx-br*.35,by-br*.42,br*.22,br*.13,-.6,0,7);c.fill();
+
+  // snake body as one smooth tube
+  const P=pts(t),dead=state==='over',w=S*.78;
+  c.lineCap='round';c.lineJoin='round';
+  const path=()=>{c.beginPath();c.moveTo(P[0].x,P[0].y);for(let i=1;i<P.length;i++)c.lineTo(P[i].x,P[i].y)};
+  c.save();c.translate(0,S*.12);path();c.strokeStyle='rgba(0,0,0,.3)';c.lineWidth=w;c.stroke();c.restore();
+  for(let i=P.length-1;i>0;i--){
+    const k=i/(P.length-1);
+    c.strokeStyle=dead?`hsl(0 0% ${55-k*15}%)`:`hsl(${50-k*22} 95% ${55-k*15}%)`;
+    c.lineWidth=w*(1-k*.25);
+    c.beginPath();c.moveTo(P[i-1].x,P[i-1].y);c.lineTo(P[i].x,P[i].y);c.stroke();
+  }
+  path();c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=w*.22;c.save();c.translate(-S*.08,-S*.1);c.stroke();c.restore();
+
+  // head
+  const h=P[0],v=V[dir],px=-v[1],py=v[0],hr=w*.58*(1+eatT*.25);
+  c.fillStyle=dead?'#9a9a9a':'#ffd23d';c.beginPath();c.arc(h.x,h.y,hr,0,7);c.fill();
+  c.fillStyle='rgba(255,255,255,.35)';c.beginPath();c.arc(h.x-hr*.3,h.y-hr*.35,hr*.35,0,7);c.fill();
+  [-1,1].forEach(q=>{const ex=h.x+v[0]*hr*.3+px*q*hr*.48,ey=h.y+v[1]*hr*.3+py*q*hr*.48;
+    c.fillStyle='#fff';c.beginPath();c.arc(ex,ey,hr*.32,0,7);c.fill();
+    if(dead){c.strokeStyle='#222';c.lineWidth=1.6;c.beginPath();c.moveTo(ex-3,ey-3);c.lineTo(ex+3,ey+3);c.moveTo(ex+3,ey-3);c.lineTo(ex-3,ey+3);c.stroke()}
+    else{c.fillStyle='#111';c.beginPath();c.arc(ex+v[0]*hr*.12,ey+v[1]*hr*.12,hr*.17,0,7);c.fill()}});
+  if(!dead&&Math.sin(now/180)>.6){
+    c.strokeStyle='#e8243c';c.lineWidth=2;const tx=h.x+v[0]*hr,ty=h.y+v[1]*hr;
+    c.beginPath();c.moveTo(tx,ty);c.lineTo(tx+v[0]*S*.3,ty+v[1]*S*.3);c.stroke();
+  }
+
+  // particles
+  parts.forEach(p=>{c.globalAlpha=Math.max(p.l,0);c.fillStyle='#ffcf4a';c.beginPath();c.arc(p.x,p.y,S*.09*p.l+1,0,7);c.fill()});
+  c.globalAlpha=1;c.restore();
+}
+function frame(now){
+  const dt=Math.min(now-last,100);last=now;
+  if(state==='run'){
+    acc+=dt;const step=SPEEDS[spd];
+    while(acc>=step&&state==='run'){acc-=step;tick()}
+  }
+  eatT=Math.max(0,eatT-dt/180);shake=Math.max(0,shake-dt/400);
+  parts.forEach(p=>{p.x+=p.vx*dt/16;p.y+=p.vy*dt/16;p.vx*=.93;p.vy*=.93;p.l-=dt/500});
+  parts=parts.filter(p=>p.l>0);
+  render(now);
+  requestAnimationFrame(frame);
+}
+
+document.querySelectorAll('[data-d]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();turn(b.dataset.d)}));
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{
+  spd=+b.dataset.s;acc=0;document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+}));
+$('go').addEventListener('click',()=>start());
+$('pz').addEventListener('click',()=>{if(state==='run'||state==='pause')pause();else start()});
+const K={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
+addEventListener('keydown',e=>{
+  if(K[e.key]){e.preventDefault();turn(K[e.key])}
+  else if(e.key===' '){e.preventDefault();if(state==='run'||state==='pause')pause();else start()}
+});
+let tx=0,ty=0;
+cv.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+cv.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;
+  turn(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='run')pause()});
+reset();hud();last=performance.now();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
